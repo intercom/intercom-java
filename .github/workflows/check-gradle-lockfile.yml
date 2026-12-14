@@ -1,0 +1,45 @@
+name: Check Gradle lockfile
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  lockfile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      # A configuration that fails to resolve keeps its old lock entries and Gradle still exits 0.
+      - name: Regenerate lockfile
+        run: |
+          set -o pipefail
+          ./gradlew dependencies --write-locks --console=plain | tee "$RUNNER_TEMP/dependencies.txt"
+          if grep -q FAILED "$RUNNER_TEMP/dependencies.txt"; then
+            echo "::error::Some dependencies failed to resolve. See the report above."
+            exit 1
+          fi
+
+      - name: Fail if lockfile is out of date
+        run: |
+          if [ -n "$(git status --porcelain -- gradle.lockfile)" ]; then
+            git diff -- gradle.lockfile
+            echo "::error file=gradle.lockfile::gradle.lockfile does not match build.gradle. Run ./gradlew dependencies --write-locks and commit the result."
+            exit 1
+          fi
