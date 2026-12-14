@@ -1,3 +1,11 @@
 rootProject.name = 'intercom-java'
 
 include 'sample-app'
+
+// Dependency scanners need gradle.lockfile to see resolved versions. Set here because Fern
+// regenerates build.gradle. After a dependency change, run: ./gradlew dependencies --write-locks
+gradle.rootProject {
+    dependencyLocking {
+        lockAllConfigurations()
+    }
+}
